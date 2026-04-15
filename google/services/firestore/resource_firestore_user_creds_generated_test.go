@@ -199,15 +199,24 @@ func testAccCheckFirestoreUserCredsDestroyProducer(t *testing.T) func(s *terrafo
 				billingProject = config.BillingProject
 			}
 
-			_, err = transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
-				Config:    config,
-				Method:    "GET",
-				Project:   billingProject,
-				RawURL:    url,
-				UserAgent: config.UserAgent,
+			err = resource.Retry(1*time.Minute, func() *resource.RetryError {
+				_, err := transport_tpg.SendRequest(transport_tpg.SendRequestOptions{
+					Config:    config,
+					Method:    "GET",
+					Project:   billingProject,
+					RawURL:    url,
+					UserAgent: config.UserAgent,
+				})
+				if err == nil {
+					return resource.RetryableError(fmt.Errorf("FirestoreUserCreds still exists at %s", url))
+				}
+				if strings.Contains(strings.ToUpper(err.Error()), "ABORT") {
+					return resource.RetryableError(err)
+				}
+				return nil
 			})
-			if err == nil {
-				return fmt.Errorf("FirestoreUserCreds still exists at %s", url)
+			if err != nil {
+				return err
 			}
 		}
 
